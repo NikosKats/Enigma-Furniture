@@ -1,0 +1,140 @@
+---
+import ShopLayout from '../../layouts/ShopLayout.astro';
+import Breadcrumbs from '../../components/common/Breadcrumbs.astro';
+import { getCartFromCookies, getCartTotal } from '../../lib/cart';
+import { formatCurrency } from '../../lib/utils';
+import { getUserSupabase } from '../../lib/supabase/server';
+
+const user = Astro.locals.user!;
+const items = getCartFromCookies(Astro.cookies);
+const total = getCartTotal(items);
+
+if (items.length === 0) return Astro.redirect('/cart');
+
+const accessToken = Astro.cookies.get('sb-access-token')?.value ?? '';
+const supabase = getUserSupabase(accessToken);
+
+const { data: addresses } = await supabase
+  .from('addresses')
+  .select('*')
+  .eq('user_id', user.id)
+  .order('is_default', { ascending: false });
+
+const defaultAddr = addresses?.find(a => a.is_default) ?? addresses?.[0];
+---
+
+<ShopLayout title="Checkout">
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Cart', href: '/cart' }, { label: 'Checkout' }]} />
+    <h1 class="text-2xl font-bold text-gray-900">Checkout</h1>
+
+    <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-5">
+      <!-- Form -->
+      <form method="POST" action="/api/checkout" class="lg:col-span-3 space-y-6">
+        <input type="hidden" name="userId" value={user.id} />
+        <input type="hidden" name="email" value={user.email} />
+
+        <fieldset class="rounded-lg border border-gray-200 p-6">
+          <legend class="text-sm font-semibold text-gray-900 px-2">Shipping Address</legend>
+
+          {addresses && addresses.length > 0 && (
+            <div class="mb-4">
+              <label class="text-xs text-gray-500">Saved addresses</label>
+              <select name="addressId" class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">
+                {addresses.map(a => (
+                  <option value={a.id} selected={a.id === defaultAddr?.id}>
+                    {a.label ?? a.full_name} — {a.line1}, {a.city}
+                  </option>
+                ))}
+                <option value="">Use new address</option>
+              </select>
+            </div>
+          )}
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label for="fullName" class="block text-xs text-gray-500">Full Name</label>
+              <input type="text" id="fullName" name="fullName" value={defaultAddr?.full_name ?? user.full_name ?? ''} required
+                class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="line1" class="block text-xs text-gray-500">Address Line 1</label>
+              <input type="text" id="line1" name="line1" value={defaultAddr?.line1 ?? ''} required
+                class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="line2" class="block text-xs text-gray-500">Address Line 2</label>
+              <input type="text" id="line2" name="line2" value={defaultAddr?.line2 ?? ''}
+                class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label for="city" class="block text-xs text-gray-500">City</label>
+              <input type="text" id="city" name="city" value={defaultAddr?.city ?? ''} required
+                class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label for="postalCode" class="block text-xs text-gray-500">Postal Code</label>
+              <input type="text" id="postalCode" name="postalCode" value={defaultAddr?.postal_code ?? ''} required
+                class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label for="country" class="block text-xs text-gray-500">Country</label>
+              <input type="text" id="country" name="country" value={defaultAddr?.country ?? 'GR'} required
+                class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label for="phone" class="block text-xs text-gray-500">Phone</label>
+              <input type="tel" id="phone" name="phone" value={defaultAddr?.phone ?? ''}
+                class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="rounded-lg border border-gray-200 p-6">
+          <legend class="text-sm font-semibold text-gray-900 px-2">Additional Notes</legend>
+          <textarea name="customerNotes" rows="3" placeholder="Any special instructions..."
+            class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"></textarea>
+        </fieldset>
+
+        <button
+          type="submit"
+          class="w-full rounded-lg bg-amber-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-amber-500 transition-colors"
+        >
+          Proceed to Payment — {formatCurrency(total)}
+        </button>
+      </form>
+
+      <!-- Order Summary -->
+      <div class="lg:col-span-2">
+        <div class="sticky top-24 rounded-lg border border-gray-200 p-6">
+          <h2 class="text-sm font-semibold text-gray-900">Order Summary</h2>
+          <ul class="mt-4 divide-y divide-gray-50">
+            {items.map((item) => (
+              <li class="flex items-center gap-3 py-3">
+                <div class="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                  {item.image && <img src={item.image} alt={item.name} class="h-full w-full object-cover" />}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm text-gray-900">{item.name}</p>
+                  <p class="text-xs text-gray-500">Qty: {item.quantity}</p>
+                </div>
+                <span class="text-sm font-medium text-gray-900">{formatCurrency(item.price * item.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <div class="mt-4 border-t border-gray-100 pt-4 space-y-2">
+            <div class="flex justify-between text-sm text-gray-500">
+              <span>Subtotal</span><span>{formatCurrency(total)}</span>
+            </div>
+            <div class="flex justify-between text-sm text-gray-500">
+              <span>Shipping</span><span>Calculated next</span>
+            </div>
+            <div class="flex justify-between border-t border-gray-100 pt-2 text-lg font-bold text-gray-900">
+              <span>Total</span><span>{formatCurrency(total)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</ShopLayout>

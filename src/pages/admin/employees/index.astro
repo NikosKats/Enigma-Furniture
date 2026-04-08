@@ -1,0 +1,112 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getServerSupabase } from '../../../lib/supabase/server';
+import { requireRole } from '../../../lib/auth';
+
+const user = Astro.locals.user;
+requireRole(user, ['admin']);
+
+const supabase = getServerSupabase();
+
+const { data: employees } = await supabase
+  .from('profiles')
+  .select('id, email, full_name, role, created_at')
+  .in('role', ['admin', 'employee'])
+  .order('created_at', { ascending: false });
+
+const success = Astro.url.searchParams.get('success');
+const error = Astro.url.searchParams.get('error');
+---
+
+<AdminLayout title="Employees">
+  {success && <div class="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-600">{success}</div>}
+  {error && <div class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>}
+
+  <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+    <!-- Employee List -->
+    <div class="lg:col-span-2">
+      <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <table class="min-w-full divide-y divide-gray-100">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Name</th>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Email</th>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Role</th>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Joined</th>
+              <th class="px-6 py-3 text-right text-xs font-medium uppercase text-gray-500">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-50">
+            {employees?.map((emp) => (
+              <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-sm font-medium text-amber-700">
+                      {emp.full_name?.[0]?.toUpperCase() ?? emp.email[0].toUpperCase()}
+                    </div>
+                    <span class="text-sm font-medium text-gray-900">{emp.full_name ?? '—'}</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4 text-sm text-gray-500">{emp.email}</td>
+                <td class="px-6 py-4">
+                  <span class:list={[
+                    'inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize',
+                    emp.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700',
+                  ]}>
+                    {emp.role}
+                  </span>
+                </td>
+                <td class="px-6 py-4 text-sm text-gray-500">{new Date(emp.created_at).toLocaleDateString()}</td>
+                <td class="px-6 py-4 text-right">
+                  {emp.id !== user!.id && (
+                    <form method="POST" action="/api/admin/employees" class="inline">
+                      <input type="hidden" name="action" value="update-role" />
+                      <input type="hidden" name="userId" value={emp.id} />
+                      <input type="hidden" name="role" value={emp.role === 'admin' ? 'employee' : 'admin'} />
+                      <button type="submit" class="text-xs text-amber-600 hover:text-amber-700 mr-2">
+                        {emp.role === 'admin' ? 'Demote' : 'Promote'}
+                      </button>
+                    </form>
+                  )}
+                  {emp.id !== user!.id && (
+                    <form method="POST" action="/api/admin/employees" class="inline">
+                      <input type="hidden" name="action" value="remove" />
+                      <input type="hidden" name="userId" value={emp.id} />
+                      <button type="submit" class="text-xs text-red-500 hover:text-red-700">Remove</button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Invite -->
+    <div>
+      <div class="rounded-xl border border-gray-200 bg-white p-6">
+        <h2 class="text-sm font-semibold text-gray-900">Invite Employee</h2>
+        <form method="POST" action="/api/admin/employees" class="mt-4 space-y-4">
+          <input type="hidden" name="action" value="invite" />
+          <div>
+            <label for="email" class="block text-xs text-gray-500">Email Address</label>
+            <input type="email" id="email" name="email" required
+              class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="role" class="block text-xs text-gray-500">Role</label>
+            <select id="role" name="role"
+              class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">
+              <option value="employee">Employee</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full rounded-lg bg-amber-600 py-2 text-sm font-semibold text-white hover:bg-amber-500">
+            Send Invite
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</AdminLayout>

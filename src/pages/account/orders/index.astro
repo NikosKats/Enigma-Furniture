@@ -1,0 +1,61 @@
+---
+import ShopLayout from '../../../layouts/ShopLayout.astro';
+import Breadcrumbs from '../../../components/common/Breadcrumbs.astro';
+import { getUserSupabase } from '../../../lib/supabase/server';
+import { formatCurrency } from '../../../lib/utils';
+
+const user = Astro.locals.user!;
+const accessToken = Astro.cookies.get('sb-access-token')?.value ?? '';
+const supabase = getUserSupabase(accessToken);
+
+const page = parseInt(Astro.url.searchParams.get('page') ?? '1');
+const perPage = 10;
+
+const { data: orders, count } = await supabase
+  .from('orders')
+  .select('id, order_number, status, total, created_at', { count: 'exact' })
+  .eq('user_id', user.id)
+  .order('created_at', { ascending: false })
+  .range((page - 1) * perPage, page * perPage - 1);
+
+const totalPages = Math.ceil((count ?? 0) / perPage);
+---
+
+<ShopLayout title="Order History">
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Account', href: '/account' }, { label: 'Orders' }]} />
+    <h1 class="text-2xl font-bold text-gray-900">Order History</h1>
+
+    {orders && orders.length > 0 ? (
+      <div class="mt-6 space-y-4">
+        {orders.map((order) => (
+          <a href={`/account/orders/${order.id}`} class="block rounded-lg border border-gray-200 p-4 hover:border-amber-200 hover:shadow-sm transition">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-900">{order.order_number}</p>
+                <p class="text-xs text-gray-500">{new Date(order.created_at).toLocaleDateString()}</p>
+              </div>
+              <div class="text-right">
+                <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize bg-gray-100 text-gray-700">{order.status}</span>
+                <p class="mt-1 text-sm font-bold text-gray-900">{formatCurrency(order.total)}</p>
+              </div>
+            </div>
+          </a>
+        ))}
+
+        {totalPages > 1 && (
+          <nav class="flex items-center justify-center gap-2 pt-4">
+            {page > 1 && <a href={`/account/orders?page=${page - 1}`} class="rounded border px-3 py-1 text-sm hover:bg-gray-50">Previous</a>}
+            <span class="text-sm text-gray-500">Page {page} of {totalPages}</span>
+            {page < totalPages && <a href={`/account/orders?page=${page + 1}`} class="rounded border px-3 py-1 text-sm hover:bg-gray-50">Next</a>}
+          </nav>
+        )}
+      </div>
+    ) : (
+      <div class="mt-8 text-center">
+        <p class="text-gray-500">No orders yet.</p>
+        <a href="/products" class="mt-4 inline-block rounded-lg bg-amber-600 px-6 py-2 text-sm font-semibold text-white hover:bg-amber-500">Start Shopping</a>
+      </div>
+    )}
+  </div>
+</ShopLayout>

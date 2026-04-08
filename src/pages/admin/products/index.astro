@@ -1,0 +1,95 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getServerSupabase } from '../../../lib/supabase/server';
+import { formatCurrency } from '../../../lib/utils';
+
+const supabase = getServerSupabase();
+const url = Astro.url;
+const statusFilter = url.searchParams.get('status') ?? '';
+const search = url.searchParams.get('search') ?? '';
+const page = parseInt(url.searchParams.get('page') ?? '1');
+const perPage = 20;
+
+let query = supabase
+  .from('products')
+  .select('id, name, slug, price, status, sku, is_featured, created_at, categories(name)', { count: 'exact' });
+
+if (statusFilter) query = query.eq('status', statusFilter);
+if (search) query = query.ilike('name', `%${search}%`);
+
+const { data: products, count } = await query
+  .order('created_at', { ascending: false })
+  .range((page - 1) * perPage, page * perPage - 1);
+
+const totalPages = Math.ceil((count ?? 0) / perPage);
+---
+
+<AdminLayout title="Products">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-4">
+      <form method="get">
+        <input type="text" name="search" value={search} placeholder="Search products..."
+          class="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none" />
+      </form>
+      <div class="flex gap-2">
+        {['', 'active', 'draft', 'archived'].map((s) => (
+          <a href={`/admin/products${s ? `?status=${s}` : ''}`}
+            class:list={['rounded-full px-3 py-1 text-xs font-medium capitalize', statusFilter === s ? 'bg-amber-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200']}>
+            {s || 'All'}
+          </a>
+        ))}
+      </div>
+    </div>
+    <a href="/admin/products/new" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500">
+      + New Product
+    </a>
+  </div>
+
+  <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
+    <table class="min-w-full divide-y divide-gray-100">
+      <thead class="bg-gray-50">
+        <tr>
+          <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Product</th>
+          <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Category</th>
+          <th class="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Status</th>
+          <th class="px-6 py-3 text-right text-xs font-medium uppercase text-gray-500">Price</th>
+          <th class="px-6 py-3 text-right text-xs font-medium uppercase text-gray-500">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {products?.map((product) => (
+          <tr class="hover:bg-gray-50">
+            <td class="px-6 py-4">
+              <p class="text-sm font-medium text-gray-900">{product.name}</p>
+              {product.sku && <p class="text-xs text-gray-400">SKU: {product.sku}</p>}
+            </td>
+            <td class="px-6 py-4 text-sm text-gray-500">{(product.categories as {name: string} | null)?.name ?? '—'}</td>
+            <td class="px-6 py-4">
+              <span class:list={[
+                'inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize',
+                product.status === 'active' ? 'bg-green-100 text-green-700' :
+                product.status === 'draft' ? 'bg-yellow-100 text-yellow-700' :
+                'bg-gray-100 text-gray-700',
+              ]}>
+                {product.status}
+              </span>
+              {product.is_featured && <span class="ml-1 text-xs text-amber-600">★</span>}
+            </td>
+            <td class="px-6 py-4 text-right text-sm font-medium text-gray-900">{formatCurrency(product.price)}</td>
+            <td class="px-6 py-4 text-right">
+              <a href={`/admin/products/${product.id}`} class="text-sm text-amber-600 hover:text-amber-700">Edit</a>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  {totalPages > 1 && (
+    <nav class="mt-6 flex items-center justify-center gap-2">
+      {page > 1 && <a href={`/admin/products?page=${page - 1}${statusFilter ? `&status=${statusFilter}` : ''}`} class="rounded border px-3 py-1 text-sm hover:bg-gray-50">Previous</a>}
+      <span class="text-sm text-gray-500">Page {page} of {totalPages}</span>
+      {page < totalPages && <a href={`/admin/products?page=${page + 1}${statusFilter ? `&status=${statusFilter}` : ''}`} class="rounded border px-3 py-1 text-sm hover:bg-gray-50">Next</a>}
+    </nav>
+  )}
+</AdminLayout>

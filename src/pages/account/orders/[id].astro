@@ -1,0 +1,133 @@
+---
+import ShopLayout from '../../../layouts/ShopLayout.astro';
+import Breadcrumbs from '../../../components/common/Breadcrumbs.astro';
+import { getUserSupabase } from '../../../lib/supabase/server';
+import { formatCurrency } from '../../../lib/utils';
+
+const { id } = Astro.params;
+const user = Astro.locals.user!;
+const accessToken = Astro.cookies.get('sb-access-token')?.value ?? '';
+const supabase = getUserSupabase(accessToken);
+
+const { data: order } = await supabase.from('orders').select('*').eq('id', id).eq('user_id', user.id).single();
+if (!order) return Astro.redirect('/account/orders');
+
+const { data: items } = await supabase.from('order_items').select('*').eq('order_id', order.id);
+const { data: statusHistory } = await supabase
+  .from('order_status_history')
+  .select('*')
+  .eq('order_id', order.id)
+  .order('created_at', { ascending: true });
+
+const statusSteps = ['pending', 'paid', 'processing', 'shipped', 'delivered'];
+const currentStepIndex = statusSteps.indexOf(order.status);
+---
+
+<ShopLayout title={`Order ${order.order_number}`}>
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[
+      { label: 'Account', href: '/account' },
+      { label: 'Orders', href: '/account/orders' },
+      { label: order.order_number },
+    ]} />
+
+    <div class="flex items-center justify-between">
+      <h1 class="text-2xl font-bold text-gray-900">{order.order_number}</h1>
+      <span class="inline-flex rounded-full px-3 py-1 text-sm font-medium capitalize bg-gray-100 text-gray-700">{order.status}</span>
+    </div>
+    <p class="mt-1 text-sm text-gray-500">Placed on {new Date(order.created_at).toLocaleDateString()}</p>
+
+    <!-- Status Timeline -->
+    {!['cancelled', 'refunded'].includes(order.status) && (
+      <div class="mt-8">
+        <div class="flex items-center justify-between">
+          {statusSteps.map((step, i) => (
+            <div class="flex flex-1 flex-col items-center">
+              <div class:list={[
+                'flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold',
+                i <= currentStepIndex ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-500',
+              ]}>
+                {i < currentStepIndex ? '✓' : i + 1}
+              </div>
+              <span class="mt-1 text-xs capitalize text-gray-500">{step}</span>
+              {i < statusSteps.length - 1 && (
+                <div class:list={['absolute h-0.5 w-full', i < currentStepIndex ? 'bg-amber-600' : 'bg-gray-200']} />
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+
+    <!-- Tracking -->
+    {order.tracking_number && (
+      <div class="mt-6 rounded-lg bg-blue-50 p-4">
+        <p class="text-sm font-medium text-blue-900">Tracking: {order.carrier && `${order.carrier} — `}{order.tracking_number}</p>
+        {order.tracking_url && (
+          <a href={order.tracking_url} target="_blank" rel="noopener" class="mt-1 text-sm text-blue-600 hover:text-blue-700">Track Shipment →</a>
+        )}
+      </div>
+    )}
+
+    <!-- Items -->
+    <div class="mt-8 rounded-lg border border-gray-200 p-6">
+      <h2 class="text-sm font-semibold text-gray-900">Items</h2>
+      <ul class="mt-4 divide-y divide-gray-50">
+        {items?.map((item) => (
+          <li class="flex items-center gap-4 py-3">
+            <div class="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+              {item.image_url && <img src={item.image_url} alt={item.product_name} class="h-full w-full object-cover" />}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium text-gray-900">{item.product_name}</p>
+              {item.variant_name && <p class="text-xs text-gray-500">{item.variant_name}</p>}
+              <p class="text-xs text-gray-500">Qty: {item.quantity} × {formatCurrency(item.unit_price)}</p>
+            </div>
+            <span class="text-sm font-medium text-gray-900">{formatCurrency(item.total_price)}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div class="mt-4 border-t border-gray-100 pt-4 space-y-1">
+        <div class="flex justify-between text-sm text-gray-500"><span>Subtotal</span><span>{formatCurrency(order.subtotal)}</span></div>
+        <div class="flex justify-between text-sm text-gray-500"><span>Shipping</span><span>{formatCurrency(order.shipping_cost)}</span></div>
+        {order.tax > 0 && <div class="flex justify-between text-sm text-gray-500"><span>Tax</span><span>{formatCurrency(order.tax)}</span></div>}
+        {order.discount > 0 && <div class="flex justify-between text-sm text-green-600"><span>Discount</span><span>-{formatCurrency(order.discount)}</span></div>}
+        <div class="flex justify-between border-t border-gray-100 pt-2 text-lg font-bold text-gray-900"><span>Total</span><span>{formatCurrency(order.total)}</span></div>
+      </div>
+    </div>
+
+    <!-- Shipping Address -->
+    <div class="mt-6 rounded-lg border border-gray-200 p-6">
+      <h2 class="text-sm font-semibold text-gray-900">Shipping Address</h2>
+      <p class="mt-2 text-sm text-gray-600">
+        {order.shipping_name}<br />
+        {order.shipping_line1}<br />
+        {order.shipping_line2 && <>{order.shipping_line2}<br /></>}
+        {order.shipping_city}, {order.shipping_postal}<br />
+        {order.shipping_country}
+      </p>
+    </div>
+
+    <!-- Status History -->
+    {statusHistory && statusHistory.length > 0 && (
+      <div class="mt-6 rounded-lg border border-gray-200 p-6">
+        <h2 class="text-sm font-semibold text-gray-900">Status History</h2>
+        <ul class="mt-4 space-y-3">
+          {statusHistory.map((entry) => (
+            <li class="flex items-start gap-3">
+              <div class="mt-1 h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+              <div>
+                <p class="text-sm text-gray-900 capitalize">
+                  {entry.from_status ? `${entry.from_status} → ${entry.to_status}` : entry.to_status}
+                </p>
+                <p class="text-xs text-gray-400">{new Date(entry.created_at).toLocaleString()}</p>
+                {entry.note && <p class="text-xs text-gray-500 mt-0.5">{entry.note}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </div>
+</ShopLayout>

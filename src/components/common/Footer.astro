@@ -1,0 +1,54 @@
+---
+const year = new Date().getFullYear();
+---
+
+<footer class="border-t border-gray-100 bg-gray-50">
+  <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 gap-8 md:grid-cols-4">
+      <!-- Brand -->
+      <div>
+        <h3 class="text-lg font-bold text-gray-900">
+          Enigma <span class="text-amber-600">Furniture</span>
+        </h3>
+        <p class="mt-2 text-sm text-gray-500">
+          Premium furniture for modern living. Crafted with care, designed for comfort.
+        </p>
+      </div>
+
+      <!-- Shop -->
+      <div>
+        <h4 class="text-sm font-semibold uppercase tracking-wider text-gray-900">Shop</h4>
+        <ul class="mt-4 space-y-2">
+          <li><a href="/products" class="text-sm text-gray-500 hover:text-gray-700">All Products</a></li>
+          <li><a href="/categories" class="text-sm text-gray-500 hover:text-gray-700">Categories</a></li>
+          <li><a href="/products?featured=true" class="text-sm text-gray-500 hover:text-gray-700">Featured</a></li>
+        </ul>
+      </div>
+
+      <!-- Company -->
+      <div>
+        <h4 class="text-sm font-semibold uppercase tracking-wider text-gray-900">Company</h4>
+        <ul class="mt-4 space-y-2">
+          <li><a href="/about" class="text-sm text-gray-500 hover:text-gray-700">About Us</a></li>
+          <li><a href="/contact" class="text-sm text-gray-500 hover:text-gray-700">Contact</a></li>
+        </ul>
+      </div>
+
+      <!-- Legal -->
+      <div>
+        <h4 class="text-sm font-semibold uppercase tracking-wider text-gray-900">Legal</h4>
+        <ul class="mt-4 space-y-2">
+          <li><a href="/privacy" class="text-sm text-gray-500 hover:text-gray-700">Privacy Policy</a></li>
+          <li><a href="/terms" class="text-sm text-gray-500 hover:text-gray-700">Terms of Service</a></li>
+          <li><a href="/returns" class="text-sm text-gray-500 hover:text-gray-700">Returns & Refunds</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-8 border-t border-gray-200 pt-8 text-center">
+      <p class="text-sm text-gray-400">
+        &copy; {year} Enigma Furniture. All rights reserved.
+      </p>
+    </div>
+  </div>
+</footer>

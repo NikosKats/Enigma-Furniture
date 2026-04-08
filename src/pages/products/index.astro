@@ -1,0 +1,167 @@
+---
+import ShopLayout from '../../layouts/ShopLayout.astro';
+import ProductGrid from '../../components/product/ProductGrid.astro';
+import Breadcrumbs from '../../components/common/Breadcrumbs.astro';
+import { getServerSupabase } from '../../lib/supabase/server';
+
+const supabase = getServerSupabase();
+const url = Astro.url;
+const search = url.searchParams.get('search') ?? '';
+const categorySlug = url.searchParams.get('category') ?? '';
+const sort = url.searchParams.get('sort') ?? 'newest';
+const page = parseInt(url.searchParams.get('page') ?? '1');
+const perPage = 12;
+
+let query = supabase
+  .from('products')
+  .select('id, name, slug, price, compare_at_price, short_description, is_featured, category_id', { count: 'exact' })
+  .eq('status', 'active');
+
+if (search) {
+  query = query.textSearch('name', search, { type: 'websearch' });
+}
+
+if (categorySlug) {
+  const { data: cat } = await supabase
+    .from('categories')
+    .select('id')
+    .eq('slug', categorySlug)
+    .single();
+  if (cat) query = query.eq('category_id', cat.id);
+}
+
+switch (sort) {
+  case 'price-asc': query = query.order('price', { ascending: true }); break;
+  case 'price-desc': query = query.order('price', { ascending: false }); break;
+  case 'name': query = query.order('name'); break;
+  default: query = query.order('created_at', { ascending: false });
+}
+
+const { data: products, count } = await query
+  .range((page - 1) * perPage, page * perPage - 1);
+
+const totalPages = Math.ceil((count ?? 0) / perPage);
+
+const productsWithImages = await Promise.all(
+  (products ?? []).map(async (product) => {
+    const { data: img } = await supabase
+      .from('product_images')
+      .select('url')
+      .eq('product_id', product.id)
+      .eq('is_primary', true)
+      .single();
+    return { ...product, image_url: img?.url ?? null };
+  })
+);
+
+const { data: categories } = await supabase
+  .from('categories')
+  .select('name, slug')
+  .eq('is_active', true)
+  .order('sort_order');
+---
+
+<ShopLayout title="Shop" description="Browse our full collection of premium furniture">
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Shop' }]} />
+
+    <div class="flex flex-col gap-8 lg:flex-row">
+      <!-- Filters Sidebar -->
+      <aside class="w-full lg:w-64 shrink-0">
+        <h2 class="text-lg font-semibold text-gray-900">Filters</h2>
+
+        <!-- Search -->
+        <form method="get" class="mt-4">
+          <input
+            type="text"
+            name="search"
+            value={search}
+            placeholder="Search products..."
+            class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+          />
+        </form>
+
+        <!-- Categories -->
+        <div class="mt-6">
+          <h3 class="text-sm font-semibold text-gray-900">Categories</h3>
+          <ul class="mt-2 space-y-1">
+            <li>
+              <a
+                href="/products"
+                class:list={['text-sm', !categorySlug ? 'font-medium text-amber-600' : 'text-gray-500 hover:text-gray-700']}
+              >
+                All Products
+              </a>
+            </li>
+            {categories?.map((cat) => (
+              <li>
+                <a
+                  href={`/products?category=${cat.slug}`}
+                  class:list={['text-sm', categorySlug === cat.slug ? 'font-medium text-amber-600' : 'text-gray-500 hover:text-gray-700']}
+                >
+                  {cat.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <!-- Sort -->
+        <div class="mt-6">
+          <h3 class="text-sm font-semibold text-gray-900">Sort By</h3>
+          <ul class="mt-2 space-y-1">
+            {[
+              { value: 'newest', label: 'Newest' },
+              { value: 'price-asc', label: 'Price: Low to High' },
+              { value: 'price-desc', label: 'Price: High to Low' },
+              { value: 'name', label: 'Name' },
+            ].map((s) => (
+              <li>
+                <a
+                  href={`/products?sort=${s.value}${categorySlug ? `&category=${categorySlug}` : ''}${search ? `&search=${search}` : ''}`}
+                  class:list={['text-sm', sort === s.value ? 'font-medium text-amber-600' : 'text-gray-500 hover:text-gray-700']}
+                >
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Products -->
+      <div class="flex-1">
+        <div class="mb-6 flex items-center justify-between">
+          <p class="text-sm text-gray-500">{count ?? 0} products</p>
+        </div>
+
+        <ProductGrid products={productsWithImages} />
+
+        <!-- Pagination -->
+        {totalPages > 1 && (
+          <nav class="mt-8 flex items-center justify-center gap-2">
+            {page > 1 && (
+              <a
+                href={`/products?page=${page - 1}${sort !== 'newest' ? `&sort=${sort}` : ''}${categorySlug ? `&category=${categorySlug}` : ''}`}
+                class="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
+              >
+                Previous
+              </a>
+            )}
+            <span class="text-sm text-gray-500">
+              Page {page} of {totalPages}
+            </span>
+            {page < totalPages && (
+              <a
+                href={`/products?page=${page + 1}${sort !== 'newest' ? `&sort=${sort}` : ''}${categorySlug ? `&category=${categorySlug}` : ''}`}
+                class="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
+              >
+                Next
+              </a>
+            )}
+          </nav>
+        )}
+      </div>
+    </div>
+  </div>
+</ShopLayout>

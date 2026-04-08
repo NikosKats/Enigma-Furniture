@@ -1,0 +1,82 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import { getSession, requireRole } from '../lib/auth';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const user = await getSession(Astro.cookies);
+const admin = requireRole(user, ['admin', 'employee']);
+
+const navItems = [
+  { href: '/admin', label: 'Dashboard', icon: 'dashboard' },
+  { href: '/admin/orders', label: 'Orders', icon: 'orders' },
+  { href: '/admin/products', label: 'Products', icon: 'products' },
+  { href: '/admin/employees', label: 'Employees', icon: 'employees' },
+  { href: '/admin/settings', label: 'Settings', icon: 'settings' },
+];
+
+const currentPath = Astro.url.pathname;
+---
+
+<BaseLayout title={`${title} — Admin`}>
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="hidden w-64 border-r border-gray-200 bg-gray-50 lg:block">
+      <div class="flex h-16 items-center border-b border-gray-200 px-6">
+        <a href="/admin" class="text-xl font-bold text-gray-900">
+          Enigma <span class="text-amber-600">Admin</span>
+        </a>
+      </div>
+      <nav class="mt-6 px-3">
+        {navItems.map((item) => (
+          <a
+            href={item.href}
+            class:list={[
+              'mb-1 flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+              currentPath === item.href || (item.href !== '/admin' && currentPath.startsWith(item.href))
+                ? 'bg-amber-50 text-amber-700'
+                : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
+            ]}
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+      <div class="absolute bottom-0 left-0 w-64 border-t border-gray-200 p-4">
+        <div class="flex items-center gap-3">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-sm font-medium text-amber-700">
+            {admin.full_name?.[0]?.toUpperCase() ?? admin.email[0].toUpperCase()}
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-medium text-gray-900">{admin.full_name ?? admin.email}</p>
+            <p class="text-xs text-gray-500 capitalize">{admin.role}</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="flex flex-1 flex-col">
+      <header class="flex h-16 items-center justify-between border-b border-gray-200 px-6">
+        <h1 class="text-lg font-semibold text-gray-900">{title}</h1>
+        <div class="flex items-center gap-4">
+          <div id="notification-bell" class="relative cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            <span id="notification-count" class="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+              0
+            </span>
+          </div>
+          <a href="/" class="text-sm text-gray-500 hover:text-gray-700">View Store →</a>
+        </div>
+      </header>
+      <main class="flex-1 overflow-y-auto bg-gray-50 p-6">
+        <slot />
+      </main>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,141 @@
+---
+import ShopLayout from '../layouts/ShopLayout.astro';
+import ProductGrid from '../components/product/ProductGrid.astro';
+import { getServerSupabase } from '../lib/supabase/server';
+
+export const prerender = false;
+
+const supabase = getServerSupabase();
+
+const { data: featuredProducts } = await supabase
+  .from('products')
+  .select('id, name, slug, price, compare_at_price, short_description, is_featured')
+  .eq('status', 'active')
+  .eq('is_featured', true)
+  .limit(8);
+
+const { data: categories } = await supabase
+  .from('categories')
+  .select('id, name, slug, image_url, description')
+  .eq('is_active', true)
+  .order('sort_order')
+  .limit(6);
+
+// Join primary images for featured products
+const productsWithImages = await Promise.all(
+  (featuredProducts ?? []).map(async (product) => {
+    const { data: img } = await supabase
+      .from('product_images')
+      .select('url')
+      .eq('product_id', product.id)
+      .eq('is_primary', true)
+      .single();
+    return { ...product, image_url: img?.url ?? null };
+  })
+);
+---
+
+<ShopLayout title="Home" description="Enigma Furniture — Premium furniture for modern living">
+  <!-- Hero -->
+  <section class="relative bg-gray-900 py-24 text-white">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="max-w-2xl">
+        <h1 class="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+          Furniture that tells <span class="text-amber-400">your story</span>
+        </h1>
+        <p class="mt-6 text-lg text-gray-300">
+          Discover handcrafted furniture designed for comfort, built to last.
+          Elevate your space with pieces that blend artistry and function.
+        </p>
+        <div class="mt-8 flex gap-4">
+          <a
+            href="/products"
+            class="rounded-lg bg-amber-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-amber-500 transition-colors"
+          >
+            Shop Collection
+          </a>
+          <a
+            href="/about"
+            class="rounded-lg border border-white/20 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+          >
+            Our Story
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Categories -->
+  {categories && categories.length > 0 && (
+    <section class="py-16">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <h2 class="text-2xl font-bold text-gray-900">Shop by Category</h2>
+        <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {categories.map((cat) => (
+            <a
+              href={`/categories/${cat.slug}`}
+              class="group rounded-xl border border-gray-100 bg-white p-4 text-center transition-shadow hover:shadow-md"
+            >
+              <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-amber-50">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+              </div>
+              <h3 class="text-sm font-medium text-gray-900 group-hover:text-amber-600">{cat.name}</h3>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Featured Products -->
+  <section class="bg-gray-50 py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between">
+        <h2 class="text-2xl font-bold text-gray-900">Featured Products</h2>
+        <a href="/products" class="text-sm font-medium text-amber-600 hover:text-amber-700">
+          View All →
+        </a>
+      </div>
+      <div class="mt-8">
+        <ProductGrid products={productsWithImages} emptyMessage="No featured products yet." />
+      </div>
+    </div>
+  </section>
+
+  <!-- Value Props -->
+  <section class="py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 gap-8 sm:grid-cols-3">
+        <div class="text-center">
+          <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-semibold text-gray-900">Free Shipping</h3>
+          <p class="mt-1 text-sm text-gray-500">On orders over €500</p>
+        </div>
+        <div class="text-center">
+          <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-semibold text-gray-900">5-Year Warranty</h3>
+          <p class="mt-1 text-sm text-gray-500">Quality guaranteed</p>
+        </div>
+        <div class="text-center">
+          <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-semibold text-gray-900">30-Day Returns</h3>
+          <p class="mt-1 text-sm text-gray-500">Hassle-free returns</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</ShopLayout>

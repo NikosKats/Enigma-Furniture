@@ -1,0 +1,52 @@
+---
+import ShopLayout from '../../layouts/ShopLayout.astro';
+import ProductGrid from '../../components/product/ProductGrid.astro';
+import Breadcrumbs from '../../components/common/Breadcrumbs.astro';
+import { getServerSupabase } from '../../lib/supabase/server';
+
+const { slug } = Astro.params;
+const supabase = getServerSupabase();
+
+const { data: category } = await supabase
+  .from('categories')
+  .select('*')
+  .eq('slug', slug)
+  .eq('is_active', true)
+  .single();
+
+if (!category) return Astro.redirect('/products');
+
+const { data: products } = await supabase
+  .from('products')
+  .select('id, name, slug, price, compare_at_price, short_description, is_featured')
+  .eq('status', 'active')
+  .eq('category_id', category.id)
+  .order('created_at', { ascending: false });
+
+const productsWithImages = await Promise.all(
+  (products ?? []).map(async (product) => {
+    const { data: img } = await supabase
+      .from('product_images')
+      .select('url')
+      .eq('product_id', product.id)
+      .eq('is_primary', true)
+      .single();
+    return { ...product, image_url: img?.url ?? null };
+  })
+);
+---
+
+<ShopLayout title={category.name} description={category.description ?? `Browse ${category.name} furniture`}>
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Shop', href: '/products' }, { label: category.name }]} />
+
+    <div class="mb-8">
+      <h1 class="text-3xl font-bold text-gray-900">{category.name}</h1>
+      {category.description && (
+        <p class="mt-2 text-gray-600">{category.description}</p>
+      )}
+    </div>
+
+    <ProductGrid products={productsWithImages} emptyMessage={`No products in ${category.name} yet.`} />
+  </div>
+</ShopLayout>

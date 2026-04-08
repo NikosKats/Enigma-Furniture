@@ -1,0 +1,33 @@
+---
+import ShopLayout from '../../layouts/ShopLayout.astro';
+import Breadcrumbs from '../../components/common/Breadcrumbs.astro';
+
+const user = Astro.locals.user!;
+const success = Astro.url.searchParams.get('success');
+---
+
+<ShopLayout title="Profile">
+  <div class="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Account', href: '/account' }, { label: 'Profile' }]} />
+    <h1 class="text-2xl font-bold text-gray-900">Profile</h1>
+
+    {success && <div class="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-600">Profile updated successfully.</div>}
+
+    <form method="POST" action="/api/account/profile" class="mt-8 space-y-4">
+      <div>
+        <label for="fullName" class="block text-sm font-medium text-gray-700">Full Name</label>
+        <input type="text" id="fullName" name="fullName" value={user.full_name ?? ''}
+          class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+      </div>
+      <div>
+        <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
+        <input type="email" id="email" value={user.email} disabled
+          class="mt-1 w-full rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-sm text-gray-500" />
+        <p class="mt-1 text-xs text-gray-400">Contact support to change your email.</p>
+      </div>
+      <button type="submit" class="rounded-lg bg-amber-600 px-6 py-2 text-sm font-semibold text-white hover:bg-amber-500 transition-colors">
+        Save Changes
+      </button>
+    </form>
+  </div>
+</ShopLayout>

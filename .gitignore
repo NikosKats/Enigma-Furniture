@@ -1,0 +1,34 @@
+# build
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# environment
+.env
+.env.local
+.env.production
+
+# editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# cloudflare
+.wrangler/
+.dev.vars
+
+# supabase
+supabase/.temp/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# misc
+worker-configuration.d.ts

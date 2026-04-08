@@ -1,0 +1,87 @@
+---
+import ShopLayout from '../../layouts/ShopLayout.astro';
+import { getUserSupabase } from '../../lib/supabase/server';
+import { formatCurrency } from '../../lib/utils';
+
+const user = Astro.locals.user!;
+const accessToken = Astro.cookies.get('sb-access-token')?.value ?? '';
+const supabase = getUserSupabase(accessToken);
+
+const { data: recentOrders } = await supabase
+  .from('orders')
+  .select('id, order_number, status, total, created_at')
+  .eq('user_id', user.id)
+  .order('created_at', { ascending: false })
+  .limit(5);
+---
+
+<ShopLayout title="My Account">
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <h1 class="text-2xl font-bold text-gray-900">My Account</h1>
+    <p class="mt-1 text-gray-500">Welcome back, {user.full_name ?? user.email}</p>
+
+    <div class="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
+      <a href="/account/orders" class="rounded-lg border border-gray-200 p-6 hover:border-amber-200 hover:shadow-sm transition">
+        <h3 class="text-sm font-semibold text-gray-900">Orders</h3>
+        <p class="mt-1 text-xs text-gray-500">View order history and track shipments</p>
+      </a>
+      <a href="/account/profile" class="rounded-lg border border-gray-200 p-6 hover:border-amber-200 hover:shadow-sm transition">
+        <h3 class="text-sm font-semibold text-gray-900">Profile</h3>
+        <p class="mt-1 text-xs text-gray-500">Manage your personal information</p>
+      </a>
+      <a href="/account/addresses" class="rounded-lg border border-gray-200 p-6 hover:border-amber-200 hover:shadow-sm transition">
+        <h3 class="text-sm font-semibold text-gray-900">Addresses</h3>
+        <p class="mt-1 text-xs text-gray-500">Manage shipping addresses</p>
+      </a>
+    </div>
+
+    <!-- Recent Orders -->
+    <div class="mt-10">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-gray-900">Recent Orders</h2>
+        <a href="/account/orders" class="text-sm text-amber-600 hover:text-amber-700">View All</a>
+      </div>
+
+      {recentOrders && recentOrders.length > 0 ? (
+        <div class="mt-4 overflow-hidden rounded-lg border border-gray-200">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Order</th>
+                <th class="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Date</th>
+                <th class="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Status</th>
+                <th class="px-4 py-3 text-right text-xs font-medium uppercase text-gray-500">Total</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50 bg-white">
+              {recentOrders.map((order) => (
+                <tr class="hover:bg-gray-50">
+                  <td class="px-4 py-3">
+                    <a href={`/account/orders/${order.id}`} class="text-sm font-medium text-amber-600 hover:text-amber-700">
+                      {order.order_number}
+                    </a>
+                  </td>
+                  <td class="px-4 py-3 text-sm text-gray-500">{new Date(order.created_at).toLocaleDateString()}</td>
+                  <td class="px-4 py-3">
+                    <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize bg-gray-100 text-gray-700">
+                      {order.status}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-right text-sm font-medium text-gray-900">{formatCurrency(order.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p class="mt-4 text-sm text-gray-500">No orders yet.</p>
+      )}
+    </div>
+
+    <div class="mt-8">
+      <form method="POST" action="/api/auth/logout">
+        <button type="submit" class="text-sm text-red-500 hover:text-red-700">Sign Out</button>
+      </form>
+    </div>
+  </div>
+</ShopLayout>
